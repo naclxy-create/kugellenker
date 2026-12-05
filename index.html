@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#12303a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Kugellenker</title>
+<style>
+:root{--bg:#12303a;--field:#1b4552;--fg:#eef6f4;--ball:#ffb43a;--goal:#5ee0b0}
+:root{color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{flex-wrap:wrap;gap:8px;align-items:center;display:flex;justify-content:space-between;padding:12px 16px;font-weight:600;font-variant-numeric:tabular-nums}
+#wrap{flex:1;min-height:0;margin:0 16px 16px;background:var(--field);border-radius:12px;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+p{margin:0;padding:0 16px 10px;font-size:13px;opacity:.8;text-align:center}
+body{margin:0}</style></head><body>
+<header><span id="score">Du: 0</span><span id="ai">KI: 0</span><button id="tilt" type="button">Neigen: aus</button><button id="pause" type="button">Pause</button><select id="level" aria-label="Stärke der KI"><option value="0.4">Leicht</option><option value="0.6" selected>Mittel</option><option value="0.85">Schwer</option></select></header>
+<div id="wrap"><canvas id="c" aria-label="Spielfeld"></canvas></div>
+<p>Sammle die grünen Punkte vor der blauen KI-Kugel. Finger aufs Feld legen und ziehen, um die Kugel zu lenken. Am Computer: Pfeiltasten.</p>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+const R=16,T=12;let W=0,H=0,x,y,vx=0,vy=0,goal,score=0,aiScore=0,start=null,bot={x:40,y:40,vx:0,vy:0},last=performance.now(),touch=null;const keys={};let paused=false,tiltOn=false,zero=null,tilt={x:0,y:0};
+const tb=document.getElementById('tilt');
+tb.onclick=()=>{tiltOn=!tiltOn;zero=null;tilt={x:0,y:0};tb.textContent='Neigen: '+(tiltOn?'an':'aus');tb.blur()};
+addEventListener('deviceorientation',e=>{if(!tiltOn||e.beta===null)return;zero??={b:e.beta,g:e.gamma};tilt={x:(e.gamma-zero.g)/20,y:(e.beta-zero.b)/20};start??=performance.now()});
+document.getElementById('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Weiter':'Pause';e.target.blur()};
+function newGoal(){do{goal={x:T+Math.random()*(W-2*T),y:T+Math.random()*(H-2*T)}}while(Math.hypot(goal.x-x,goal.y-y)<Math.min(W,H)/3)}
+function size(){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);if(x===undefined){x=W/2;y=H/2}x=Math.min(x,W-R);y=Math.min(y,H-R);newGoal()}
+function walls(b){if(b.x<R){b.x=R;b.vx=Math.abs(b.vx)*.6}if(b.x>W-R){b.x=W-R;b.vx=-Math.abs(b.vx)*.6}if(b.y<R){b.y=R;b.vy=Math.abs(b.vy)*.6}if(b.y>H-R){b.y=H-R;b.vy=-Math.abs(b.vy)*.6}}
+function moveBot(dt,f){const k=+document.getElementById('level').value;
+let ax=goal.x-bot.x-bot.vx*.35,ay=goal.y-bot.y-bot.vy*.35;const l=Math.hypot(ax,ay)||1;
+bot.vx=(bot.vx+ax/l*900*k*dt)*f;bot.vy=(bot.vy+ay/l*900*k*dt)*f;bot.x+=bot.vx*dt;bot.y+=bot.vy*dt;walls(bot);
+if(Math.hypot(goal.x-bot.x,goal.y-bot.y)<R+T){document.getElementById('ai').textContent='KI: '+(++aiScore);newGoal()}}
+function pos(e){const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);const p=pos(e);touch={a:p,b:p};start??=performance.now()};
+c.onpointermove=e=>{if(touch)touch.b=pos(e)};
+c.onpointerup=c.onpointercancel=()=>touch=null;
+onkeydown=e=>{if(e.key.startsWith('Arrow')){keys[e.key]=1;start??=performance.now();e.preventDefault()}};
+onkeyup=e=>keys[e.key]=0;
+function dot(px,py,r,col){g.fillStyle=col;g.beginPath();g.arc(px,py,r,0,7);g.fill()}
+function loop(t){
+const dt=Math.max(0,Math.min((t-last)/1000,.05));last=t;
+if(paused){requestAnimationFrame(loop);return}
+let ax=(keys.ArrowRight||0)-(keys.ArrowLeft||0),ay=(keys.ArrowDown||0)-(keys.ArrowUp||0);
+if(touch){ax=(touch.b.x-touch.a.x)/60;ay=(touch.b.y-touch.a.y)/60}
+if(tiltOn&&!touch){ax+=tilt.x;ay+=tilt.y}
+const l=Math.hypot(ax,ay);if(l>1){ax/=l;ay/=l}
+const f=Math.exp(-1.5*dt);vx=(vx+ax*900*dt)*f;vy=(vy+ay*900*dt)*f;x+=vx*dt;y+=vy*dt;
+const me={x,y,vx,vy};walls(me);({x,y,vx,vy}=me);
+if(Math.hypot(goal.x-x,goal.y-y)<R+T){score++;document.getElementById('score').textContent='Du: '+score;newGoal()}
+if(start!==null)moveBot(dt,f);
+g.clearRect(0,0,W,H);dot(goal.x,goal.y,T,'#5ee0b0');dot(bot.x,bot.y,R,'#6aa8ff');dot(x,y,R,'#ffb43a');dot(x-5,y-5,4,'#fff6');
+if(touch){g.strokeStyle='#fff5';g.lineWidth=2;g.beginPath();g.arc(touch.a.x,touch.a.y,60,0,7);g.stroke();dot(touch.a.x+ax*60,touch.a.y+ay*60,12,'#fff5')}
+requestAnimationFrame(loop)}
+new ResizeObserver(size).observe(c);size();requestAnimationFrame(loop);
+</script>
+
+<script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');</script>
+</body></html>
