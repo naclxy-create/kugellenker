@@ -25,5 +25,32 @@
  "launch_handler": {
   "client_mode": "focus-existing"
  },
- "description": "Lenke deine Kugel mit dem Finger oder durch Neigen und sammle die grünen Punkte vor der KI."
+ "description": "Lenke deine Kugel mit dem Finger oder durch Neigen und sammle die grünen Punkte vor der KI.",
+ "id": "kugellenker",
+ "categories": [
+  "games",
+  "entertainment"
+ ],
+ "dir": "ltr",
+ "display_override": [
+  "standalone",
+  "minimal-ui"
+ ],
+ "prefer_related_applications": false,
+ "screenshots": [
+  {
+   "src": "screenshot-1.png",
+   "sizes": "1080x1920",
+   "type": "image/png",
+   "form_factor": "narrow",
+   "label": "Das Spielfeld"
+  },
+  {
+   "src": "screenshot-2.png",
+   "sizes": "1080x1920",
+   "type": "image/png",
+   "form_factor": "narrow",
+   "label": "Wettlauf gegen die KI"
+  }
+ ]
 }
